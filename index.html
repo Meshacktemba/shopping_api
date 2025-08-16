@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Shopping List</title>
+    <style>
+        /* General body and font */
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #f5f7fa;
+            color: #333;
+            margin: 40px auto;
+            max-width: 700px;
+            padding: 0 20px;
+        }
+
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 30px;
+            font-weight: 700;
+        }
+
+        /* Add Item Section */
+        #addItemSection {
+            background: white;
+            padding: 20px 25px;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgb(0 0 0 / 0.05);
+            margin-bottom: 40px;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 15px;
+        }
+
+        #addItemSection input[type="text"],
+        #addItemSection input[type="number"] {
+            flex: 1 1 200px;
+            padding: 10px 15px;
+            border: 1.5px solid #ccc;
+            border-radius: 6px;
+            font-size: 1rem;
+            transition: border-color 0.3s ease;
+        }
+
+        #addItemSection input[type="text"]:focus,
+        #addItemSection input[type="number"]:focus {
+            border-color: #2980b9;
+            outline: none;
+        }
+
+        #addItemSection label {
+            font-size: 0.9rem;
+            display: flex;
+            align-items: center;
+            user-select: none;
+            gap: 8px;
+        }
+
+        #addItemSection button {
+            padding: 10px 25px;
+            background-color: #2980b9;
+            border: none;
+            color: white;
+            font-size: 1rem;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: background-color 0.3s ease;
+        }
+
+        #addItemSection button:hover {
+            background-color: #1c5980;
+        }
+
+        /* Table styling */
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 4px 10px rgb(0 0 0 / 0.05);
+            overflow: hidden;
+        }
+
+        thead {
+            background-color: #2980b9;
+            color: white;
+            font-weight: 600;
+        }
+
+        th, td {
+            padding: 15px 20px;
+            text-align: left;
+            border-bottom: 1px solid #e1e8f0;
+        }
+
+        tbody tr:hover {
+            background-color: #f0f7ff;
+        }
+
+        /* Buttons inside table */
+        table button {
+            background-color: #3498db;
+            border: none;
+            color: white;
+            padding: 7px 12px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin-right: 8px;
+            font-size: 0.9rem;
+            transition: background-color 0.3s ease;
+        }
+
+        table button:hover {
+            background-color: #1d6fa5;
+        }
+
+        /* Responsive */
+        @media (max-width: 600px) {
+            #addItemSection {
+                flex-direction: column;
+                align-items: stretch;
+            }
+
+            #addItemSection input,
+            #addItemSection button {
+                flex: unset;
+                width: 100%;
+            }
+
+            table, thead, tbody, th, td, tr {
+                display: block;
+            }
+
+            thead tr {
+                position: absolute;
+                top: -9999px;
+                left: -9999px;
+            }
+
+            tbody tr {
+                margin-bottom: 20px;
+                border-radius: 8px;
+                background: white;
+                box-shadow: 0 4px 10px rgb(0 0 0 / 0.05);
+                padding: 15px;
+            }
+
+            tbody td {
+                border: none;
+                padding: 10px 0;
+                position: relative;
+                padding-left: 50%;
+                text-align: right;
+            }
+
+            tbody td::before {
+                position: absolute;
+                left: 15px;
+                width: 45%;
+                white-space: nowrap;
+                font-weight: 600;
+                text-align: left;
+                content: attr(data-label);
+            }
+
+            tbody td:last-child {
+                text-align: center;
+                padding-left: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1>🛒 Shopping List</h1>
+
+    <section id="addItemSection">
+        <input id="name" placeholder="Item Name" type="text" />
+        <input id="quantity" type="number" placeholder="Quantity" min="1" value="1" />
+        <label>
+            <input type="checkbox" id="bought" />
+            Bought
+        </label>
+        <button onclick="addItem()">Add</button>
+    </section>
+
+    <h3>Items</h3>
+    <table id="itemsTable">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Quantity</th>
+                <th>Bought</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody></tbody>
+    </table>
+
+    <script>
+        const API_URL = "http://localhost:3000/items";
+
+        async function fetchItems() {
+            const res = await fetch(API_URL);
+            const items = await res.json();
+            const tbody = document.querySelector("#itemsTable tbody");
+            tbody.innerHTML = "";
+            items.forEach(item => {
+                tbody.innerHTML += `
+                    <tr>
+                        <td data-label="ID">${item.id}</td>
+                        <td data-label="Name">${item.name}</td>
+                        <td data-label="Quantity">${item.quantity}</td>
+                        <td data-label="Bought">${item.bought ? "✅" : "❌"}</td>
+                        <td data-label="Actions">
+                            <button onclick="updateItem(${item.id}, '${escapeQuotes(item.name)}', ${item.quantity}, ${item.bought})">Edit</button>
+                            <button onclick="deleteItem(${item.id})">Delete</button>
+                        </td>
+                    </tr>
+                `;
+            });
+        }
+
+        async function addItem() {
+            const name = document.getElementById("name").value.trim();
+            const quantity = parseInt(document.getElementById("quantity").value);
+            const bought = document.getElementById("bought").checked;
+
+            if (!name || quantity <= 0) {
+                alert("Please enter a valid name and quantity.");
+                return;
+            }
+
+            await fetch(API_URL, {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name, quantity, bought })
+            });
+
+            document.getElementById("name").value = "";
+            document.getElementById("quantity").value = "1";
+            document.getElementById("bought").checked = false;
+
+            fetchItems();
+        }
+
+        async function deleteItem(id) {
+            if (!confirm("Are you sure you want to delete this item?")) return;
+            await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+            fetchItems();
+        }
+
+        async function updateItem(id, currentName, currentQuantity, currentBought) {
+            const name = prompt("Enter new name:", currentName);
+            if (name === null) return; // Cancel pressed
+
+            const quantityStr = prompt("Enter new quantity:", currentQuantity);
+            if (quantityStr === null) return; // Cancel pressed
+            const quantity = parseInt(quantityStr);
+
+            if (!name.trim() || isNaN(quantity) || quantity <= 0) {
+                alert("Please enter a valid name and quantity.");
+                return;
+            }
+
+            const bought = confirm("Mark as bought? (OK = Yes, Cancel = No)");
+
+            await fetch(`${API_URL}/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ name: name.trim(), quantity, bought })
+            });
+
+            fetchItems();
+        }
+
+        function escapeQuotes(str) {
+            return str.replace(/'/g, "\\'").replace(/"/g, '\\"');
+        }
+
+        fetchItems();
+    </script>
+</body>
+</html>
